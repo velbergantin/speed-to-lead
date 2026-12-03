@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Speed-to-lead for HVAC: the Dispatch Board demo</title>
+<meta name="description" content="A portfolio demo: an HVAC web-form lead is qualified, answered, and put on a response-time clock. If nobody replies in time, the owner is alerted. Fictional data.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 fill=%27%2315171a%27/%3E%3Crect x=%274%27 y=%2710%27 width=%2724%27 height=%2712%27 fill=%27%23ff6a13%27/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#15171a; --panel:#1d2024; --panel2:#23272c; --line:#2c3137;
+  --chalk:#ece9e1; --muted:#a7a49b; --orange:#ff6a13; --blue:#5aa9e6; --amber:#f2b441;
+  --disp:"Barlow Condensed","Arial Narrow",Impact,sans-serif;
+  --mono:"IBM Plex Mono",Consolas,"Courier New",monospace;
+  --body:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--chalk);font:16px/1.55 var(--body)}
+a{color:var(--chalk)}
+:focus-visible{outline:3px solid var(--orange);outline-offset:2px}
+.wrap{max-width:1180px;margin:0 auto;padding:0 20px}
+.skip{position:absolute;left:-999px;top:0;background:var(--orange);color:#111;padding:8px 14px;z-index:99}
+.skip:focus{left:8px;top:8px}
+h1,h2,h3{font-family:var(--disp);text-transform:uppercase;letter-spacing:.02em;line-height:1.02;margin:0}
+h2{font-size:clamp(30px,4.4vw,46px)}
+h3{font-size:22px}
+.mono{font-family:var(--mono)}
+.tag{display:inline-block;font:500 12px/1 var(--mono);letter-spacing:.06em;text-transform:uppercase;padding:5px 7px;border:1px solid var(--line);color:var(--muted)}
+.tag.em{border-color:var(--orange);color:var(--orange)}
+.tag.hot{background:var(--orange);color:#15171a;border-color:var(--orange)}
+.tag.blue{border-color:var(--blue);color:var(--blue)}
+.tag.amber{border-color:var(--amber);color:var(--amber)}
+
+/* top bar */
+header.bar{border-bottom:1px solid var(--line);position:sticky;top:0;background:rgba(21,23,26,.94);backdrop-filter:blur(6px);z-index:20}
+.bar .wrap{display:flex;align-items:center;gap:20px;min-height:56px;flex-wrap:wrap}
+.brand{font:700 20px var(--disp);text-transform:uppercase;letter-spacing:.04em}
+.brand small{font:500 12px var(--mono);color:var(--muted);margin-left:10px;letter-spacing:.04em}
+nav{margin-left:auto;display:flex;gap:18px}
+nav a{font:500 13px var(--mono);text-transform:uppercase;letter-spacing:.06em;text-decoration:none;color:var(--muted);padding:8px 0}
+nav a:hover{color:var(--chalk)}
+
+/* hero */
+.hero{padding:56px 0 40px}
+.hero .wrap{display:grid;grid-template-columns:1.05fr 1fr;gap:44px;align-items:center}
+.kicker{font:500 13px var(--mono);letter-spacing:.08em;text-transform:uppercase;color:var(--orange);margin-bottom:14px}
+.hero h1{font-size:clamp(44px,7.2vw,88px)}
+.hero p.lead{font-size:18px;color:var(--muted);max-width:34em;margin:20px 0 26px}
+.btn{display:inline-block;font:700 18px var(--disp);text-transform:uppercase;letter-spacing:.05em;padding:13px 22px;background:var(--orange);color:#15171a;border:0;cursor:pointer;text-decoration:none}
+.btn:hover{filter:brightness(1.08)}
+.btn.ghost{background:transparent;color:var(--chalk);border:1px solid var(--line)}
+.btn.sm{font-size:15px;padding:9px 14px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.heroboard{background:var(--panel);border:1px solid var(--line)}
+.heroboard .hd{display:flex;justify-content:space-between;padding:10px 14px;border-bottom:1px solid var(--line);font:500 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.hrow{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line);position:relative}
+.hrow:last-child{border-bottom:0}
+.hrow.e::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--orange)}
+.hrow .id{font:500 13px var(--mono);color:var(--muted)}
+.hrow .nm{font-weight:600}
+.hrow .jb{font-size:13px;color:var(--muted)}
+.flaps{display:flex;gap:3px;align-items:center}
+.flap{font:700 26px/1 var(--disp);background:#0e1012;border:1px solid #000;width:24px;height:34px;display:grid;place-items:center;position:relative;color:var(--chalk)}
+.flap::after{content:"";position:absolute;left:0;right:0;top:50%;height:1px;background:#000}
+.flap.flip{animation:flip .28s ease}
+@keyframes flip{0%{transform:rotateX(0)}50%{transform:rotateX(-80deg)}100%{transform:rotateX(0)}}
+.colon{font:700 24px var(--disp);color:var(--muted);padding:0 1px}
+.flaps.warn .flap{color:var(--amber)}
+.flaps.breach .flap{color:var(--orange)}
+.flaps.done .flap{color:var(--blue)}
+.note{font:500 12px var(--mono);color:var(--muted);margin-top:10px}
+
+/* sections */
+section{padding:56px 0;border-top:1px solid var(--line)}
+section>.wrap>.sub{color:var(--muted);max-width:44em;margin:10px 0 28px}
+
+/* demo */
+.demo{display:grid;grid-template-columns:340px 1fr;gap:20px;align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);padding:16px}
+.panel h3{margin-bottom:12px}
+label{display:block;font:500 12px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:10px 0 4px}
+input,textarea,select{width:100%;background:#101215;border:1px solid var(--line);color:var(--chalk);padding:9px 10px;font:15px var(--body);border-radius:0}
+textarea{min-height:84px;resize:vertical}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.chip{background:transparent;color:var(--chalk);border:1px solid var(--line);padding:7px 10px;font:500 12px var(--mono);cursor:pointer}
+.chip:hover{border-color:var(--orange)}
+.clockbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;background:var(--panel2);border:1px solid var(--line);padding:10px 14px;margin-bottom:12px}
+.clockbar .t{font:500 15px var(--mono)}
+.clockbar .ctl{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.clockbar select{width:auto;padding:6px 8px;font:500 12px var(--mono)}
+.summary{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px}
+.stat{background:var(--panel);border:1px solid var(--line);padding:10px 12px}
+.stat b{display:block;font:700 28px/1 var(--disp)}
+.stat span{font:500 11px var(--mono);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
+.board{background:var(--panel);border:1px solid var(--line)}
+.brow{display:grid;grid-template-columns:64px 1.1fr 1.3fr auto auto;gap:12px;align-items:center;padding:11px 14px;border-bottom:1px solid var(--line);position:relative;cursor:pointer;width:100%;text-align:left;background:transparent;color:inherit;border-left:0;border-right:0;border-top:0;font:inherit}
+.brow:hover,.brow[aria-pressed=true]{background:var(--panel2)}
+.brow.e::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--orange)}
+.brow.new{animation:slidein .35s ease}
+@keyframes slidein{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
+.brow .id{font:500 13px var(--mono);color:var(--muted)}
+.brow .nm{font-weight:600}
+.brow .jb{font-size:13px;color:var(--muted)}
+.brow .flap{width:18px;height:28px;font-size:21px}
+.detail{margin-top:12px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.detail .panel{min-height:0}
+.detail h3{font-size:19px}
+ul.rs{margin:8px 0 0;padding-left:18px;color:var(--muted);font-size:14px}
+.reply{background:#101215;border:1px solid var(--line);padding:12px;font-size:14px;white-space:pre-wrap;margin-top:8px}
+.kv{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:6px}
+.alert{border:1px solid var(--orange);background:rgba(255,106,19,.08);padding:12px 14px;margin-top:12px}
+.alert h3{color:var(--orange);font-size:18px}
+#alerts{list-style:none;margin:8px 0 0;padding:0;font:13px/1.5 var(--mono)}
+#alerts li{padding:6px 0;border-top:1px solid rgba(255,106,19,.25)}
+.empty{padding:22px 14px;color:var(--muted)}
+
+/* how */
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:0;border:1px solid var(--line);counter-reset:s}
+.step{padding:16px;border-right:1px solid var(--line);background:var(--panel);position:relative}
+.step:last-child{border-right:0}
+.step .n{font:500 12px var(--mono);color:var(--orange)}
+.step h3{font-size:19px;margin:6px 0}
+.step p{font-size:14px;color:var(--muted);margin:0}
+.step .node{font:500 11px var(--mono);color:var(--muted);margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
+.cols{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.cols .panel h3{margin-bottom:8px}
+.cols ul{margin:0;padding-left:18px;color:var(--muted);font-size:14px}
+.cols li{margin:4px 0}
+.cs{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cs dt{font:500 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--orange);margin-top:14px}
+.cs dd{margin:4px 0 0;color:var(--muted)}
+footer{border-top:1px solid var(--line);padding:26px 0;color:var(--muted);font-size:14px}
+
+@media (max-width:900px){
+  .hero .wrap,.demo,.detail,.cs,.cols{grid-template-columns:1fr}
+  .steps{grid-template-columns:1fr}
+  .step{border-right:0;border-bottom:1px solid var(--line)}
+  .summary{grid-template-columns:repeat(2,1fr)}
+  nav{display:none}
+  .brow{display:flex;flex-direction:column;align-items:flex-start;gap:8px}
+  .brow .id{display:none}
+  .brand small{display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .flap.flip,.brow.new{animation:none}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#demo">Skip to the demo</a>
+<header class="bar"><div class="wrap">
+  <div class="brand">Ridgeline Heating &amp; Air<small>DISPATCH BOARD / DEMO</small></div>
+  <nav aria-label="Sections"><a href="#demo">Demo</a><a href="#how">How it works</a><a href="#scope">Honest scope</a><a href="#case">Case study</a></nav>
+</div></header>
+
+<main>
+<section class="hero" style="border-top:0">
+  <div class="wrap">
+    <div>
+      <div class="kicker">Speed-to-lead / HVAC</div>
+      <h1>The next lead is already waiting.</h1>
+      <p class="lead">A customer fills in your web form at 9 pm with no heat. This demo qualifies the lead, sends an honest first reply, starts a response clock, and alerts the owner if nobody answers in time. Every name, number and email on this page is fictional.</p>
+      <a class="btn" href="#demo">Run the board</a>
+      <a class="btn ghost" href="#scope" style="margin-left:8px">What is real</a>
+    </div>
+    <div class="heroboard" aria-label="Sample of the dispatch board">
+      <div class="hd"><span>Time to first reply</span><span>Sample</span></div>
+      <div id="heroRows"></div>
+    </div>
+  </div>
+</section>
+
+<section id="demo">
+  <div class="wrap">
+    <h2>Dispatch board</h2>
+    <p class="sub">Send a lead, then watch the clock. The sim clock runs faster than real time so an escalation happens in seconds. The qualification, reply and timing rules come from <span class="mono">rules.js</span>, which runs here in your browser. No data leaves this page.</p>
+    <div class="demo">
+      <form class="panel" id="leadForm" autocomplete="off">
+        <h3>Submit a lead</h3>
+        <div class="presets" role="group" aria-label="Sample leads">
+          <button type="button" class="chip" data-p="ac">AC not cooling</button>
+          <button type="button" class="chip" data-p="gas">Gas smell</button>
+          <button type="button" class="chip" data-p="rep">Replacement quote</button>
+          <button type="button" class="chip" data-p="out">Out of area</button>
+          <button type="button" class="chip" data-p="dup">Same person again</button>
+        </div>
+        <label for="f_name">Name</label><input id="f_name" required>
+        <div class="row2">
+          <div><label for="f_email">Email</label><input id="f_email" type="email"></div>
+          <div><label for="f_phone">Phone</label><input id="f_phone"></div>
+        </div>
+        <div class="row2">
+          <div><label for="f_zip">ZIP</label><input id="f_zip" inputmode="numeric" maxlength="5" required></div>
+          <div><label for="f_budget">Budget (USD)</label><input id="f_budget" inputmode="numeric"></div>
+        </div>
+        <label for="f_timeline">When do you need it?</label><input id="f_timeline" placeholder="today, this week, next month">
+        <label for="f_msg">What is going on?</label><textarea id="f_msg" required></textarea>
+        <p style="margin:14px 0 0"><button class="btn" type="submit">Send lead</button></p>
+        <p class="note">Service area (fictional): Columbus, OH ZIPs only.</p>
+      </form>
+
+      <div>
+        <div class="clockbar">
+          <div class="t">Sim clock <b id="simTime">--:--</b> <span id="simDay"></span></div>
+          <div class="ctl">
+            <label for="speed" style="margin:0">Speed</label>
+            <select id="speed"><option value="1">x1</option><option value="30" selected>x30</option><option value="120">x120</option></select>
+            <button class="btn ghost sm" type="button" id="plus30">+30 min</button>
+            <button class="btn ghost sm" type="button" id="jump22">Jump to 10 pm</button>
+            <button class="btn ghost sm" type="button" id="resetBtn">Reset</button>
+          </div>
+        </div>
+        <div class="summary" id="summary" aria-live="polite"></div>
+        <div class="board" id="board" role="list"></div>
+        <div id="detail" class="detail" hidden></div>
+        <div class="alert" id="alertBox">
+          <h3>Owner alerts</h3>
+          <p class="note" style="margin:4px 0 0">In production this is an email or text to the owner. Here it is a log. Nothing is sent.</p>
+          <ul id="alerts" aria-live="polite"><li class="empty" style="color:var(--muted);border:0;padding:6px 0">No alerts yet. Leave a lead unanswered and let the clock run.</li></ul>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <h2>How a lead moves</h2>
+    <p class="sub">Five stages. The node names are from the n8n workflow in this repo.</p>
+    <div class="steps">
+      <div class="step"><div class="n">01</div><h3>Form</h3><p>The lead lands from the website form with name, contact, ZIP and a free-text message.</p><div class="node">n8n: Lead form</div></div>
+      <div class="step"><div class="n">02</div><h3>Qualify</h3><p>AI reads the message and returns tier, intent and a drafted reply. Gemini first, Groq as fallback.</p><div class="node">n8n: Gemini / Groq / Parse</div></div>
+      <div class="step"><div class="n">03</div><h3>Log</h3><p>The lead and its qualification are written to a Google Sheet, one row per lead.</p><div class="node">n8n: Log lead in CRM sheet</div></div>
+      <div class="step"><div class="n">04</div><h3>Reply</h3><p>An instant email goes out. It promises no arrival time, price or guarantee.</p><div class="node">n8n: Send instant reply</div></div>
+      <div class="step"><div class="n">05</div><h3>Watch</h3><p>Hot leads alert the owner. The response clock and escalation rules run in the demo.</p><div class="node">n8n: Hot lead? / Email. Clock: rules.js</div></div>
+    </div>
+  </div>
+</section>
+
+<section id="scope">
+  <div class="wrap">
+    <h2>What is real</h2>
+    <p class="sub">The browser demo is not the n8n workflow running. Here is the difference.</p>
+    <div class="cols">
+      <div class="panel"><h3>Runs on this page</h3><ul>
+        <li><span class="mono">rules.js</span>: qualification, service-area check, duplicate guard, reply draft, response clock</li>
+        <li>Fictional leads and a simulated clock</li>
+        <li>No network calls, no uploads, no tracking</li></ul></div>
+      <div class="panel"><h3>Built in the n8n workflow</h3><ul>
+        <li>HVAC form, Gemini with Groq fallback, reply safety check, Google Sheets log, Gmail instant reply, hot-lead alert</li>
+        <li>Importable file: <span class="mono">n8n/speed-to-lead-workflow.json</span>. Not yet run in a live n8n</li>
+        <li>The clock, escalation and duplicate guard are not in this JSON yet</li></ul></div>
+      <div class="panel"><h3>Needed for production</h3><ul>
+        <li>Google, Gmail and Gemini credentials for the client</li>
+        <li>A real service-area list, office hours and owner contact</li>
+        <li>SMS is not built: it needs carrier registration and written consent</li>
+        <li>A human still owns the first real conversation</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<section id="case">
+  <div class="wrap">
+    <h2>Case study</h2>
+    <div class="cs">
+      <dl>
+        <dt>The problem</dt><dd>HVAC leads go cold fast. Replies depend on whoever sees the form first, and the owner has no view of how long replies really take.</dd>
+        <dt>Who it is for</dt><dd>Owners and office managers at small HVAC companies who take leads from a website form.</dd>
+        <dt>The solution</dt><dd>Qualify every lead with reasons, send a safe first reply, and put every lead on a clock with escalation.</dd>
+        <dt>Safeguards</dt><dd>No promised arrival times. A gas-smell lead gets a safety line first. Quiet hours hold non-emergency sends. Duplicates are caught. Out-of-area leads get a polite decline.</dd>
+      </dl>
+      <dl>
+        <dt>Stack</dt><dd>n8n, Gemini with Groq fallback, Google Sheets, Gmail, plain JavaScript rules.</dd>
+        <dt>What the demo proves</dt><dd>The decisions are explainable and testable. Every score point has a reason on screen.</dd>
+        <dt>Tested</dt><dd id="testLine">39 automated tests on the rules engine, all passing (<span class="mono">node --test</span>, 2026-12-04).</dd>
+        <dt>Limits</dt><dd>Sample data only. No real emails or texts are sent from this page. No customer results are claimed.</dd>
+      </dl>
+    </div>
+  </div>
+</section>
+</main>
+<footer><div class="wrap">Portfolio demo with fictional data. Company, people and addresses are made up.</div></footer>
+
+<script src="rules.js"></script>
+<script>
+(function(){
+'use strict';
+var R = window.SpeedRules, CFG = Object.assign({}, R.DEFAULT_CONFIG);
+var BASE = Date.parse('2026-12-08T19:00:00Z'); // Tue 14:00 Columbus (UTC-5)
+var simMs, last, leads, seq, alerted, selected, timer;
+var $ = function(id){return document.getElementById(id)};
+
+function hhmm(ms){var h=((new Date(ms+CFG.utcOffsetHours*3600000)).getUTCHours()),m=(new Date(ms)).getUTCMinutes();return (h<10?'0':'')+h+':'+(m<10?'0':'')+m}
+function fmtDur(s){s=Math.max(0,Math.round(s));var m=Math.floor(s/60),x=s%60;return (m<10?'0':'')+m+':'+(x<10?'0':'')+x}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
+function nowIso(){return new Date(simMs).toISOString()}
+
+function flaps(sec,state){
+  var s=fmtDur(Math.min(sec,5999)),w=el('span','flaps '+(state||''));
+  w.setAttribute('role','img');w.setAttribute('aria-label',s.replace(':',' minutes ')+' seconds');
+  for(var i=0;i<s.length;i++){
+    if(s[i]===':'){w.appendChild(el('span','colon',':'));continue}
+    var f=el('span','flap',s[i]);f.dataset.v=s[i];w.appendChild(f);
+  }
+  return w;
+}
+function updateFlaps(w,sec,state){
+  var s=fmtDur(Math.min(sec,5999)),k=0;
+  w.className='flaps '+(state||'');
+  var parts=w.children;
+  for(var i=0;i<parts.length;i++){
+    if(parts[i].className==='colon'){k++;continue}
+    var ch=s[k++];
+    if(parts[i].dataset.v!==ch){parts[i].textContent=ch;parts[i].dataset.v=ch;parts[i].classList.remove('flip');void parts[i].offsetWidth;parts[i].classList.add('flip')}
+  }
+  w.setAttribute('aria-label',s.replace(':',' minutes ')+' seconds');
+}
+
+function mk(id,o,at,replyAfterSec){
+  var rec={id:id,name:o.name,email:o.email||'',phone:o.phone||'',zip:o.zip,message:o.message,budget:o.budget||'',timeline:o.timeline||'',receivedAt:new Date(at).toISOString()};
+  var out=R.processInbound(rec,leads,new Date(at).toISOString(),CFG);
+  rec.out=out;
+  if(replyAfterSec!=null) rec.firstHumanReplyAt=new Date(at+replyAfterSec*1000).toISOString();
+  leads.push(rec);
+  return rec;
+}
+function seed(){
+  leads=[];seq=105;alerted={};selected=null;
+  var L=function(h,m){return BASE+((h-14)*60+m)*60000};
+  mk('L-101',{name:'Maria Alvarez',email:'maria.alvarez@example.com',phone:'(614) 555-0141',zip:'43202',message:'Furnace will not turn on. No heat and the house is 48 degrees. Need help today.',timeline:'today'},L(11,42),180);
+  mk('L-102',{name:'Tom Becker',email:'tom.becker@example.com',phone:'(614) 555-0178',zip:'43017',message:'Our furnace is 22 years old. I would like a quote for a new system.',budget:'7500',timeline:'next 2 weeks'},L(10,5),18*60);
+  mk('L-103',{name:'Dana Whitfield',email:'dana.w@example.com',phone:'(614) 555-0112',zip:'43212',message:'Looking to schedule a yearly tune-up for the heat pump.',timeline:'whenever'},L(9,12),41*60);
+  mk('L-104',{name:'Ken Ortiz',email:'ken.ortiz@example.com',phone:'(614) 555-0190',zip:'43085',message:'Heat pump is making a loud rattling noise. Want someone to look at it this week.',timeline:'this week'},L(13,51),null);
+}
+function reset(){simMs=BASE;last=performance.now();seed();render(true);clearAlerts()}
+
+function slaOf(l){return R.slaStatus({receivedAt:l.receivedAt,firstHumanReplyAt:l.firstHumanReplyAt,urgency:(l.out.classification||{}).urgency||'planned'},nowIso(),CFG)}
+
+function checkAlerts(){
+  leads.forEach(function(l){
+    if(l.out.action!=='process') return;
+    var s=slaOf(l);
+    if(s.escalate && !l.firstHumanReplyAt && !alerted[l.id]){
+      alerted[l.id]=true;
+      addAlert(hhmm(simMs)+'  '+l.id+' '+l.name+': no reply after '+fmtDur(s.elapsedSec)+'. Owner alerted (simulated).');
+    }
+  });
+}
+function addAlert(t){
+  var ul=$('alerts');var e=ul.querySelector('.empty');if(e)e.remove();
+  var li=el('li',null,t);ul.insertBefore(li,ul.firstChild);
+}
+function clearAlerts(){var ul=$('alerts');ul.innerHTML='';var li=el('li','empty','No alerts yet. Leave a lead unanswered and let the clock run.');li.style.cssText='color:var(--muted);border:0;padding:6px 0';ul.appendChild(li)}
+
+function rowFor(l,isNew){
+  var c=(l.out.classification)||{};
+  var b=el('button','brow'+(c.urgency==='emergency'?' e':'')+(isNew?' new':''));
+  b.type='button';b.dataset.id=l.id;b.setAttribute('aria-pressed',selected===l.id?'true':'false');b.setAttribute('role','listitem');
+  b.appendChild(el('span','id',l.id));
+  var a=el('span');a.appendChild(el('div','nm',l.name));a.appendChild(el('div','jb',l.zip+' · '+(l.message.length>46?l.message.slice(0,46)+'…':l.message)));
+  b.appendChild(a);
+  var tg=el('span');
+  if(l.out.action==='duplicate'){tg.appendChild(el('span','tag amber','Duplicate'))}
+  else if(l.out.action==='out_of_area'){tg.appendChild(el('span','tag','Out of area'))}
+  else{
+    tg.appendChild(el('span','tag '+(c.tier==='hot'?'hot':(c.tier==='warm'?'blue':'')),(c.tier||'').toUpperCase()));
+    tg.appendChild(document.createTextNode(' '));
+    tg.appendChild(el('span','tag '+(c.urgency==='emergency'?'em':''),(c.jobType||'')+' · '+(c.urgency||'')));
+  }
+  b.appendChild(tg);
+  var cl=el('span','clk');
+  if(l.out.action==='process'){var s=slaOf(l);var f=flaps(s.elapsedSec,s.state==='replied'?'done':s.state==='breach'?'breach':s.state==='warn'?'warn':'');f.dataset.live='1';cl.appendChild(f)}
+  else cl.appendChild(el('span','note','no clock'));
+  b.appendChild(cl);
+  b.appendChild(el('span'));
+  b.lastChild.remove();
+  b.addEventListener('click',function(){selected=l.id;render(false)});
+  return b;
+}
+
+function render(full){
+  var board=$('board');
+  if(full){
+    board.innerHTML='';
+    var arr=leads.slice().reverse();
+    if(!arr.length)board.appendChild(el('div','empty','No leads yet.'));
+    arr.forEach(function(l){board.appendChild(rowFor(l,false))});
+  }else{
+    board.querySelectorAll('.brow').forEach(function(b){b.setAttribute('aria-pressed',b.dataset.id===selected?'true':'false')});
+  }
+  tick();
+  renderDetail();
+  renderSummary();
+  renderHero();
+}
+function tick(){
+  $('simTime').textContent=hhmm(simMs);
+  var days=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];$('simDay').textContent=days[new Date(simMs+CFG.utcOffsetHours*3600000).getUTCDay()]+' (Columbus time)';
+  document.querySelectorAll('#board .brow').forEach(function(b){
+    var l=leads.find(function(x){return x.id===b.dataset.id});if(!l||l.out.action!=='process')return;
+    var w=b.querySelector('.flaps');if(!w)return;var s=slaOf(l);
+    updateFlaps(w,s.elapsedSec,s.state==='replied'?'done':s.state==='breach'?'breach':s.state==='warn'?'warn':'');
+  });
+}
+function renderSummary(){
+  var sm=R.summarize(leads.filter(function(l){return l.out.action==='process'}).map(function(l){
+    return {id:l.id,receivedAt:l.receivedAt,firstHumanReplyAt:l.firstHumanReplyAt,urgency:(l.out.classification||{}).urgency,tier:(l.out.classification||{}).tier};
+  }),nowIso(),CFG);
+  var box=$('summary');box.innerHTML='';
+  var items=[['Leads',sm.total],['Hot',sm.byTier&&sm.byTier.hot],['Replied',sm.replied],['Over target',sm.breaches],['Median reply',sm.medianFirstReplySec==null?'n/a':fmtDur(sm.medianFirstReplySec)]];
+  items.forEach(function(it){var d=el('div','stat');d.appendChild(el('b',null,String(it[1]==null?0:it[1])));d.appendChild(el('span',null,it[0]));box.appendChild(d)});
+}
+function renderDetail(){
+  var d=$('detail');var l=leads.find(function(x){return x.id===selected});
+  if(!l){d.hidden=true;return}
+  d.hidden=false;d.innerHTML='';
+  var o=l.out,c=o.classification||{};
+  var p1=el('div','panel');
+  p1.appendChild(el('h3',null,l.id+' · '+l.name));
+  var kv=el('div','kv');
+  if(o.action==='process'){
+    kv.appendChild(el('span','tag '+(c.tier==='hot'?'hot':'blue'),c.tier+' · score '+c.score));
+    kv.appendChild(el('span','tag '+(c.urgency==='emergency'?'em':''),c.urgency));
+    kv.appendChild(el('span','tag',c.jobType));
+    if(c.safety)kv.appendChild(el('span','tag em','safety flag'));
+  }else{kv.appendChild(el('span','tag amber',o.action.replace(/_/g,' ')));if(c.safety)kv.appendChild(el('span','tag em','safety flag'))}
+  p1.appendChild(kv);
+  p1.appendChild(el('p',null,'"'+l.message+'"')).style.cssText='color:var(--muted);font-size:14px;margin:6px 0';
+  var ul=el('ul','rs');
+  ((o.action==='process'?c.reasons:o.notes)||[]).forEach(function(r){ul.appendChild(el('li',null,r))});
+  p1.appendChild(ul);
+  if(o.action==='process'){
+    var s=slaOf(l);
+    var line=el('p','note','Clock: '+s.state.toUpperCase()+' · '+fmtDur(s.elapsedSec)+' of '+fmtDur(s.targetSec)+' target'+(s.escalate&&!l.firstHumanReplyAt?' · escalated':''));
+    line.id='clockLine';p1.appendChild(line);
+    var btn=el('button','btn sm',l.firstHumanReplyAt?'Replied '+hhmm(Date.parse(l.firstHumanReplyAt)):'Mark replied by office');
+    btn.type='button';btn.disabled=!!l.firstHumanReplyAt;
+    btn.addEventListener('click',function(){l.firstHumanReplyAt=nowIso();render(false)});
+    p1.appendChild(btn);
+  }
+  d.appendChild(p1);
+  var p2=el('div','panel');p2.appendChild(el('h3',null,'First reply (draft)'));
+  var rp=o.reply;
+  if(rp){
+    p2.appendChild(el('p','note',(rp.sendNow?'Sends now':'Held: '+(rp.holdReason||'')) +' · Subject: '+rp.subject));
+    p2.appendChild(el('div','reply',rp.body));
+  }else p2.appendChild(el('p','note','No new reply. This lead matches an earlier one.'));
+  d.appendChild(p2);
+}
+var heroSample=[{id:'L-101',nm:'Maria Alvarez',jb:'No heat · emergency',sec:180,st:'done',e:1},{id:'L-104',nm:'Ken Ortiz',jb:'Heat pump noise · soon',sec:780,st:'warn',e:0},{id:'L-109',nm:'Priya Nair',jb:'Replacement quote · planned',sec:2760,st:'done',e:0}];
+function renderHero(){
+  var h=$('heroRows');if(h.dataset.done)return;h.dataset.done='1';
+  heroSample.forEach(function(r){
+    var d=el('div','hrow'+(r.e?' e':''));
+    var a=el('span','id',r.id);var b=el('div');b.appendChild(el('div','nm',r.nm));b.appendChild(el('div','jb',r.jb));
+    d.appendChild(a);d.appendChild(b);d.appendChild(flaps(r.sec,r.st));h.appendChild(d);
+  });
+  var n=el('p','note','Sample rows, fictional. The live board is in the demo below.');n.style.padding='0 14px 12px';h.appendChild(n);
+}
+
+var PRE={
+  ac:{name:'Jordan Reyes',email:'jordan.reyes@example.com',phone:'614-555-0133',zip:'43215',budget:'',timeline:'today',message:'Our AC stopped cooling this morning. It is 95 degrees and we have a baby at home. Need someone today.'},
+  gas:{name:'Sam Okafor',email:'sam.okafor@example.com',phone:'614-555-0127',zip:'43201',budget:'',timeline:'asap',message:'We smell gas near the furnace. Not sure what to do.'},
+  rep:{name:'Lena Hoffman',email:'lena.hoffman@example.com',phone:'614-555-0166',zip:'43026',budget:'8000',timeline:'next 2 weeks',message:'Our furnace is 20 years old and I want a quote to replace the whole system.'},
+  out:{name:'Chris Lund',email:'chris.lund@example.com',phone:'216-555-0119',zip:'44101',budget:'5000',timeline:'this week',message:'Need an AC replacement quote.'},
+  dup:{name:'Ken Ortiz',email:'KEN.ORTIZ@example.com',phone:'(614) 555-0190',zip:'43085',budget:'',timeline:'today',message:'Hi again, still waiting to hear about the heat pump noise.'}
+};
+function fill(o){$('f_name').value=o.name;$('f_email').value=o.email;$('f_phone').value=o.phone;$('f_zip').value=o.zip;$('f_budget').value=o.budget;$('f_timeline').value=o.timeline;$('f_msg').value=o.message}
+document.querySelectorAll('.chip').forEach(function(c){c.addEventListener('click',function(){fill(PRE[c.dataset.p])})});
+$('leadForm').addEventListener('submit',function(e){
+  e.preventDefault();
+  var id='L-'+(seq++);
+  var rec=mk(id,{name:$('f_name').value.trim(),email:$('f_email').value.trim(),phone:$('f_phone').value.trim(),zip:$('f_zip').value.trim(),budget:$('f_budget').value.trim(),timeline:$('f_timeline').value.trim(),message:$('f_msg').value.trim()},simMs,null);
+  if(rec.out.classification&&rec.out.classification.safety)addAlert(hhmm(simMs)+'  SAFETY '+id+' '+rec.name+': gas smell reported. Call now. Customer told to leave the home (simulated).');
+  selected=id;render(true);
+  var first=$('board').firstChild;if(first&&first.classList)first.classList.add('new');
+  $('leadForm').reset();
+});
+$('plus30').addEventListener('click',function(){simMs+=30*60000;render(false);checkAlerts()});
+$('jump22').addEventListener('click',function(){var local=new Date(simMs+CFG.utcOffsetHours*3600000);var target=Date.UTC(local.getUTCFullYear(),local.getUTCMonth(),local.getUTCDate(),22,0)-CFG.utcOffsetHours*3600000;if(target<=simMs)target+=86400000;simMs=target;render(false);checkAlerts()});
+$('resetBtn').addEventListener('click',reset);
+
+function loop(){
+  var t=performance.now(),dt=t-last;last=t;
+  simMs+=dt*Number($('speed').value);
+  tick();renderSummary();checkAlerts();
+  var cl=$('clockLine'),sl=leads.find(function(x){return x.id===selected});
+  if(cl&&sl&&sl.out.action==='process'){var s=slaOf(sl);cl.textContent='Clock: '+s.state.toUpperCase()+' · '+fmtDur(s.elapsedSec)+' of '+fmtDur(s.targetSec)+' target'+(s.escalate&&!sl.firstHumanReplyAt?' · escalated':'')}
+}
+reset();
+setInterval(loop,1000);
+})();
+</script>
+</body>
+</html>
